@@ -1,0 +1,95 @@
+<!DOCTYPE html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mi hamburguesería</title>
+<style>
+:root{color-scheme:dark;--plano:#0d0d11;--sup:#17171d;--tinta:#f1eff0;--tinta2:#a5a0a5;--linea:#2b2a32;--eje:#4a4850;--serie:#f0506a;
+--a0:#ff9aa8;--a1:#f0506a;--a2:#c42f47;--a3:#8f2436;--c0:#222128;--c1:#4d1c28;--c2:#74202f;--c3:#9c293c;--c4:#c93850;--c5:#f0506a;--c6:#ff9aa8}
+*{box-sizing:border-box}body{margin:0;background:var(--plano);color:var(--tinta);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1040px;margin:auto;padding:24px 16px}header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:22px;margin:0 auto 0 0}h2{font-size:16px;margin:0}p{margin:2px 0 12px;color:var(--tinta2)}a{color:inherit}
+input{font:inherit;padding:6px 8px;border:1px solid var(--eje);border-radius:6px;background:var(--sup);color:inherit}
+.aviso{border:1px solid var(--eje);border-radius:6px;padding:8px 12px;margin-bottom:16px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.k,section{background:var(--sup);border:1px solid var(--linea);border-radius:10px;padding:16px}.k b{display:block;font-size:30px;font-weight:600;line-height:1.25}.k span,.k small{color:var(--tinta2)}
+section{margin-top:12px;overflow-x:auto}svg{display:block;width:100%;min-width:560px}svg text{fill:var(--tinta2);font-size:12px}
+[data-t]:hover,[data-t]:focus{opacity:.75;outline:none}
+#tip{position:fixed;pointer-events:none;background:var(--tinta);color:var(--sup);padding:6px 9px;border-radius:6px;font-size:13px;white-space:pre-line;display:none;z-index:9}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:5px 8px;border-bottom:1px solid var(--linea)}td:first-child,th:first-child{text-align:left}
+.anillo{display:flex;gap:36px;align-items:center;flex-wrap:wrap}.anillo svg{width:190px;min-width:0}.anillo svg .n{font-size:34px;font-weight:600;fill:var(--tinta)}.anillo td{border:0}.anillo table{width:auto}.anillo i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px}@media(max-width:600px){.kpis{grid-template-columns:1fr 1fr}.k{padding:12px}.k b{font-size:23px}}
+summary{cursor:pointer}
+[hidden]{display:none!important}
+#entrar{max-width:340px;margin:16vh auto;padding:0 20px;display:grid;gap:14px}#entrar label{display:grid;gap:4px;color:var(--tinta2)}
+#entrar input{padding:12px;font-size:16px;color:var(--tinta)}button{font:inherit;color:inherit;background:none;border:1px solid var(--eje);border-radius:6px;padding:6px 12px;cursor:pointer}
+#entrar button{background:#c42f47;border:0;color:#fff;padding:12px;font-weight:600}#error{margin:0;color:var(--a0)}
+</style><meta name="robots" content="noindex">
+<form id="entrar" hidden><h1>Mi hamburguesería</h1>
+<label>Mail<input id="mail" type="email" autocomplete="username" required></label>
+<label>Clave<input id="clave" type="password" autocomplete="current-password" required></label>
+<button>Entrar</button><p id="error" role="alert"></p></form>
+<main hidden><header><h1>Mi hamburguesería</h1><label>Día <input type="date" id="dia"></label><button id="salir" hidden>Salir</button></header>
+<div id="aviso" class="aviso" hidden></div><div class="kpis" id="kpis"></div>
+<section><h2>¿Cuánto esperan después de pagar?</h2><p>Clientes según lo que tardó su pedido</p><div id="g0" class="anillo"></div></section>
+<section><h2>Pedidos por hora</h2><p>Personas que pasaron por la caja</p><div id="g1"></div></section>
+<section><h2>Espera del pedido por hora</h2><p>Minutos desde que pagan hasta que se lo llevan; la mitad esperó menos que esto</p><div id="g2"></div></section>
+<section><h2>Horarios que más te exigen</h2><p>Pedidos por hora, promedio de las últimas 4 semanas</p><div id="g3"></div></section>
+<section><details><summary>Ver números por hora</summary><table id="tabla"></table></details></section></main><div id="tip"></div>
+<script src="config.js"></script>
+<script src="datos.js"></script>
+<script src="nube.js"></script>
+<script>
+const $=s=>document.querySelector(s),DIAS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+const min=s=>s==null?'–':s<60?s+' s':Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' min';
+const hh=h=>String(h).padStart(2,'0')+' h';
+function barras(horas,clave,texto){
+  const max=Math.max(...horas.map(h=>h[clave]||0),1),W=960,H=200,p=W/horas.length,w=Math.min(p-2,44);
+  const paso=[1,2,5,10,20,50,100,200].find(x=>max/x<=4)||500,tope=Math.ceil(max/paso)*paso,y=v=>H-v/tope*(H-14);let s='';
+  for(let v=0;v<=tope;v+=paso)s+=`<line x1="30" x2="${W+30}" y1="${y(v)}" y2="${y(v)}" stroke="var(--${v?'linea':'eje'})"/><text x="24" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  horas.forEach((h,i)=>{const v=h[clave]||0,x=30+i*p+(p-w)/2,t=y(v),r=Math.min(4,H-t);
+    if(v)s+=`<path fill="var(--serie)" d="M${x} ${H}V${t+r}q0 ${-r} ${r} ${-r}H${x+w-r}q${r} 0 ${r} ${r}V${H}z"/>`;
+    s+=`<rect x="${30+i*p}" y="0" width="${p}" height="${H}" fill="transparent" tabindex="0" data-t="${texto(h)}"/><text x="${x+w/2}" y="${H+18}" text-anchor="middle">${hh(h.hora)}</text>`});
+  return `<svg viewBox="0 0 ${W+34} ${H+26}">${s}</svg>`}
+function calor(datos,horas){
+  const max=Math.max(...datos.map(d=>d.n),1),W=960,p=W/horas.length,a=28;let s='';
+  DIAS.forEach((d,i)=>{s+=`<text x="0" y="${i*a+18}">${d}</text>`;horas.forEach((h,j)=>{
+    const n=(datos.find(c=>c.dia==i&&c.hora==h)||{n:0}).n,c=n?Math.max(1,Math.ceil(n/max*6)):0;
+    s+=`<rect x="${34+j*p}" y="${i*a}" width="${p-2}" height="${a-2}" rx="3" fill="var(--c${c})" tabindex="0" data-t="${d} ${hh(h)}\n${n} pedidos por hora"/>`})});
+  horas.forEach((h,j)=>s+=`<text x="${34+j*p+p/2}" y="${7*a+14}" text-anchor="middle">${hh(h)}</text>`);
+  s+=`<text x="34" y="${7*a+42}">Menos</text>`;for(let c=0;c<7;c++)s+=`<rect x="${80+c*20}" y="${7*a+30}" width="18" height="14" rx="3" fill="var(--c${c})"/>`;
+  return `<svg viewBox="0 0 ${W+34} ${7*a+48}">${s}<text x="226" y="${7*a+42}">Más (hasta ${max})</text></svg>`}
+function anillo(v){const T=['Hasta 3 min','3 a 6 min','6 a 10 min','Más de 10 min'],n=v.reduce((a,b)=>a+b,0),L=2*Math.PI*70;let o=0,s='';
+  v.forEach((x,i)=>{const l=x/(n||1)*L;if(x)s+=`<circle cx="95" cy="95" r="70" fill="none" stroke="var(--a${i})" stroke-width="22" stroke-dasharray="${Math.max(l-(x<n?3:0),1)} ${L}" stroke-dashoffset="${-o}" transform="rotate(-90 95 95)" tabindex="0" data-t="${T[i]}\n${x} clientes"/>`;o+=l});
+  if(!n)s='<circle cx="95" cy="95" r="70" fill="none" stroke="var(--c0)" stroke-width="22"/>';
+  return `<svg viewBox="0 0 190 190">${s}<text class="n" x="95" y="100" text-anchor="middle">${n}</text><text x="95" y="120" text-anchor="middle">clientes</text></svg><table>${T.map((t,i)=>`<tr><td><i style="background:var(--a${i})"></i>${t}<td>${v[i]}<td>${n?Math.round(v[i]/n*100):0}%</tr>`).join('')}</table>`}
+async function pintar(){
+  const r=await leer($('#dia').value);
+  if(!$('#dia').value)$('#dia').value=r.dia;
+  const total=r.pedidos+r.se_fueron,a=$('#aviso');
+  a.hidden=!(r.demo||!total);a.textContent=r.demo?'Datos simulados: estos números son inventados, no son de tu local.':'Todavía no hay visitas medidas este día.';
+  const n=r.ahora.reduce((s,c)=>s+c.esperando,0),f=r.ahora.reduce((s,c)=>s+c.fila,0),m=Math.max(0,...r.ahora.map(c=>c.mayor));
+  $('#kpis').innerHTML=[['Del pago a la entrega',min(r.espera),'tiempo típico'],['Total en el local',min(r.total),'desde que entran hasta que se van'],
+   ['Esperando ahora',r.ahora.length?n:'–',r.ahora.length?`${f} en la fila; el que más espera, ${min(Math.round(m))}`:'cámara sin medir'],
+   ['Pedidos',r.pedidos,r.solo_retiro+' solo retiraron (repartidores)'],['Espera en la fila',min(r.fila),'tiempo típico; en caja, '+min(r.caja)],
+   ['Se fueron sin pedir',r.se_fueron,total?Math.round(r.se_fueron/total*100)+'% de los que hicieron fila o pidieron':'']]
+   .map(k=>`<div class="k"><span>${k[0]}</span><b>${k[1]}</b><small>${k[2]}</small></div>`).join('');
+  const con=r.horas.map((h,i)=>h.pidio||h.se_fue||r.calor.some(c=>c.hora==h.hora)?i:-1).filter(i=>i>=0);
+  const hs=con.length?r.horas.slice(con[0],con.at(-1)+1):r.horas;hs.forEach(h=>h.m=h.espera==null?0:h.espera/60);
+  $('#g0').innerHTML=anillo(r.anillo);
+  $('#g1').innerHTML=barras(hs,'pidio',h=>`${hh(h.hora)}\n${h.pidio} pedidos\n${h.se_fue} se fueron`);
+  $('#g2').innerHTML=barras(hs,'m',h=>`${hh(h.hora)}\nEspera del pedido: ${min(h.espera)}`);
+  $('#g3').innerHTML=calor(r.calor,hs.map(h=>h.hora));
+  $('#tabla').innerHTML='<tr><th>Hora<th>Pedidos<th>Espera en fila<th>Del pago a la entrega<th>Se fueron</tr>'+hs.map(h=>`<tr><td>${hh(h.hora)}<td>${h.pidio}<td>${min(h.fila)}<td>${min(h.espera)}<td>${h.se_fue}</tr>`).join('')}
+const tip=$('#tip');function mostrar(e,x,y){const t=e.target.dataset?.t;tip.style.display=t?'block':'none';if(t){tip.textContent=t;tip.style.left=Math.min(x+12,innerWidth-190)+'px';tip.style.top=y+14+'px'}}
+addEventListener('mousemove',e=>mostrar(e,e.clientX,e.clientY));addEventListener('focusin',e=>{const b=e.target.getBoundingClientRect();mostrar(e,b.x,b.y)});
+
+const TEXTOS={permiso:'Este usuario no tiene permiso para ver el panel.',conexion:'No pude conectarme. Reintento en unos segundos.'};
+function pantalla(entrar,texto=''){$('#entrar').hidden=!entrar;$('main').hidden=entrar;$('#salir').hidden=!conNube();$('#error').textContent=texto}
+async function cargar(){
+  try{await pintar();pantalla(false)}
+  catch(e){if(e.message=='ingresar')pantalla(true);
+    else if(e.message=='permiso'){await salir();pantalla(true,TEXTOS.permiso)}
+    else{pantalla(false);$('#aviso').hidden=false;$('#aviso').textContent=TEXTOS.conexion;console.error(e)}}}
+$('#entrar').onsubmit=async e=>{e.preventDefault();$('#error').textContent='';
+  try{await ingresar($('#mail').value.trim(),$('#clave').value);$('#clave').value='';await cargar()}
+  catch(x){pantalla(true,x.message=='ingresar'?'El mail o la clave no son correctos.':'No pude conectarme. Probá de nuevo.')}};
+$('#salir').onclick=async()=>{await salir();$('#dia').value='';$('#kpis').innerHTML='';pantalla(true)};
+$('#dia').onchange=cargar;cargar();setInterval(()=>{if($('#entrar').hidden&&!document.hidden&&!document.activeElement?.dataset.t)cargar()},15000);
+</script></html>
